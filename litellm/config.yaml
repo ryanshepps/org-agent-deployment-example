@@ -1,0 +1,35 @@
+model_list:
+  - model_name: claude-sonnet-5
+    litellm_params:
+      model: anthropic/claude-sonnet-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  - model_name: claude-opus-4-8
+    litellm_params:
+      model: anthropic/claude-opus-4-8
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  - model_name: claude-haiku-4-5
+    litellm_params:
+      model: anthropic/claude-haiku-4-5-20251001
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+# Do not register Hindsight's MCP server here. Doing so would hand the model a `retain`
+# tool, and memory is only ever written by a human clicking a button in Slack. The bot
+# reaches Hindsight through src/memory.js, which exposes recall and nothing else.
+mcp_servers:
+  orbit_github:
+    url: http://host.docker.internal:8790/mcp
+    transport: http
+    auth_type: none
+    description: Read-only GitHub tools for the Lasting-Software/orbit repository.
+    allow_all_keys: true
+
+litellm_settings:
+  drop_params: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  store_model_in_db: true
+  store_prompts_in_spend_logs: true

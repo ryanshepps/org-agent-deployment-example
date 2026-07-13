@@ -1,0 +1,101 @@
+services:
+  db:
+    image: postgres:18
+    container_name: colombus-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: litellm
+    volumes:
+      - litellm-db:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U litellm -d litellm']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  hindsight-db:
+    image: pgvector/pgvector:0.8.5-pg18
+    container_name: colombus-hindsight-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hindsight
+      POSTGRES_PASSWORD: ${HINDSIGHT_DB_PASSWORD:?set HINDSIGHT_DB_PASSWORD in .env}
+      POSTGRES_DB: hindsight
+    volumes:
+      - hindsight-db:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U hindsight -d hindsight']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:0.8.4
+    container_name: colombus-hindsight
+    restart: unless-stopped
+    depends_on:
+      hindsight-db:
+        condition: service_healthy
+      litellm:
+        condition: service_started
+    ports:
+      - '127.0.0.1:${HINDSIGHT_PORT:-8888}:8888'
+      - '127.0.0.1:${HINDSIGHT_UI_PORT:-9999}:9999'
+    environment:
+      HINDSIGHT_API_DATABASE_URL: postgresql://hindsight:${HINDSIGHT_DB_PASSWORD}@hindsight-db:5432/hindsight
+      HINDSIGHT_API_LLM_PROVIDER: openai
+      HINDSIGHT_API_LLM_BASE_URL: http://litellm:4000/v1
+      HINDSIGHT_API_LLM_MODEL: claude-haiku-4-5
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LITELLM_KEY:?set HINDSIGHT_LITELLM_KEY in .env — a LiteLLM virtual key, not the master key}
+      HINDSIGHT_API_EMBEDDINGS_PROVIDER: local
+      HINDSIGHT_API_RERANKER_PROVIDER: local
+      HINDSIGHT_API_WORKER_ID: colombus-hindsight
+    volumes:
+      - hindsight-models:/home/hindsight/.cache
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://localhost:8888/health || exit 1']
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: colombus-litellm
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '${LITELLM_PORT:-4000}:4000'
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    command: ['--config=/app/config.yaml', '--port', '4000']
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env}
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD}@db:5432/litellm
+      UI_USERNAME: ${UI_USERNAME:-admin}
+      UI_PASSWORD: ${UI_PASSWORD:?set UI_PASSWORD in .env}
+      STORE_MODEL_IN_DB: 'True'
+      STORE_PROMPTS_IN_SPEND_LOGS: 'True'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')\"",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  litellm-db:
+  hindsight-db:
+  hindsight-models:

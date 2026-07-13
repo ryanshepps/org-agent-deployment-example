@@ -1,0 +1,28 @@
+{
+  "name": "colombus-slack-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Slack bot 'Colombus' — routes all LLM traffic and tool calls through a local LiteLLM gateway.",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "node --watch src/app.js",
+    "test": "node --test \"tests/*.test.js\"",
+    "start:mcp": "node src/mcp-server.js",
+    "start:all": "node src/mcp-server.js & node src/app.js",
+    "budget": "node src/budget-cli.js",
+    "memory": "node src/memory-cli.js",
+    "gateway:up": "docker compose up -d",
+    "gateway:down": "docker compose down",
+    "gateway:logs": "docker compose logs -f litellm"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@slack/bolt": "^4.2.1",
+    "@vectorize-io/hindsight-client": "^0.8.4",
+    "dotenv": "^16.4.7",
+    "openai": "^4.104.0",
+    "zod": "^3.25.76"
+  }
+}
